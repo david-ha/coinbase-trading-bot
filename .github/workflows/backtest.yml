@@ -1,6 +1,6 @@
 name: Backtest
 
-# Lädt ein Jahr Kursdaten und testet alle Kandidaten-Strategien.
+# Lädt drei Jahre Kursdaten und testet alle Kandidaten-Strategien.
 # Ergebnisse stehen in der Zusammenfassung des Laufs und als Download.
 on:
   workflow_dispatch:
@@ -10,7 +10,7 @@ on:
         default: "ADA-EUR BTC-EUR ETH-EUR"
       days:
         description: "Tage zurück"
-        default: "365"
+        default: "1095"
       fee:
         description: "Gebühr pro Kauf/Verkauf (0.005 = 0,5 %)"
         default: "0.005"
@@ -23,11 +23,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        granularity: [ONE_HOUR, FOUR_HOUR, ONE_DAY]
+        granularity: [FOUR_HOUR, ONE_DAY]
     env:
       PYTHONPATH: src
       PRODUCTS: ${{ inputs.products || 'ADA-EUR BTC-EUR ETH-EUR' }}
-      DAYS: ${{ inputs.days || '365' }}
+      DAYS: ${{ inputs.days || '1095' }}
       FEE: ${{ inputs.fee || '0.005' }}
     steps:
       - uses: actions/checkout@v4
