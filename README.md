@@ -69,6 +69,12 @@ Ausgefallene Läufe werden beim nächsten Lauf nachgeholt. Manuell starten:
 PYTHONPATH=src python -m tradingbot.paper --state-dir paper
 ```
 
+## GitHub-Actions-Minuten
+
+Automatisch läuft nur der nächtliche Paper-Trading-Lauf (ca. 1 Minute pro Tag) und die Tests
+bei PRs, die Code ändern. Backtest und Kursdaten-Download laufen nur, wenn man sie unter
+**Actions** manuell startet.
+
 ## Tests
 
 ```bash

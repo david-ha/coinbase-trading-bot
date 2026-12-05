@@ -7,24 +7,22 @@ on:
   schedule:
     - cron: "17 0 * * *"
   workflow_dispatch:
-  # Probelauf im PR: rechnet mit echten Kursen, speichert aber nichts
-  pull_request:
-    paths: ["src/tradingbot/**", ".github/workflows/paper-trading.yml"]
 
 permissions:
   contents: write
 
 concurrency:
-  group: paper-trading-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  group: paper-trading
   cancel-in-progress: false
 
 jobs:
   paper:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'main' }}
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -35,7 +33,6 @@ jobs:
           PYTHONPATH: src
         run: python -m tradingbot.paper --state-dir paper
       - name: Ergebnis speichern
-        if: github.event_name != 'pull_request'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -14,12 +14,11 @@ on:
       fee:
         description: "Gebühr pro Kauf/Verkauf (0.005 = 0,5 %)"
         default: "0.005"
-  pull_request:
-    paths: ["src/tradingbot/**", ".github/workflows/backtest.yml"]
 
 jobs:
   backtest:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
