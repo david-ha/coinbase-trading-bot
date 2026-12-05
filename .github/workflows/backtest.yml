@@ -1,0 +1,46 @@
+name: Backtest
+
+# Lädt ein Jahr Kursdaten und testet alle Kandidaten-Strategien.
+# Ergebnisse stehen in der Zusammenfassung des Laufs und als Download.
+on:
+  workflow_dispatch:
+    inputs:
+      products:
+        description: "Handelspaare, mit Leerzeichen getrennt"
+        default: "ADA-EUR BTC-EUR ETH-EUR"
+      days:
+        description: "Tage zurück"
+        default: "365"
+      fee:
+        description: "Gebühr pro Kauf/Verkauf (0.005 = 0,5 %)"
+        default: "0.005"
+  pull_request:
+    paths: ["src/tradingbot/**", ".github/workflows/backtest.yml"]
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        granularity: [ONE_HOUR, FOUR_HOUR, ONE_DAY]
+    env:
+      PYTHONPATH: src
+      PRODUCTS: ${{ inputs.products || 'ADA-EUR BTC-EUR ETH-EUR' }}
+      DAYS: ${{ inputs.days || '365' }}
+      FEE: ${{ inputs.fee || '0.005' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Kurse laden
+        run: python -m tradingbot.fetch_data --products $PRODUCTS --granularity ${{ matrix.granularity }} --days "$DAYS"
+      - name: Backtest
+        run: python -m tradingbot.run_backtest --products $PRODUCTS --granularity ${{ matrix.granularity }} --fee "$FEE" --out results/backtest_${{ matrix.granularity }}.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backtest-${{ matrix.granularity }}
+          path: results/
