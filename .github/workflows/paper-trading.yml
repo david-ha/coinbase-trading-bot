@@ -1,0 +1,48 @@
+name: Paper Trading
+
+# Täglicher simulierter Handel mit Live-Kursen. Kein echtes Geld, kein API-Key.
+# Läuft kurz nach Abschluss der Tageskerze (00:00 UTC) und speichert
+# Kontostand, Trades und Bericht im Ordner paper/ auf main.
+on:
+  schedule:
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+  # Probelauf im PR: rechnet mit echten Kursen, speichert aber nichts
+  pull_request:
+    paths: ["src/tradingbot/**", ".github/workflows/paper-trading.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paper-trading-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  paper:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || 'main' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Paper-Trading-Lauf
+        env:
+          PYTHONPATH: src
+        run: python -m tradingbot.paper --state-dir paper
+      - name: Ergebnis speichern
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add paper/
+          if git diff --cached --quiet; then
+            echo "Keine Änderungen."
+          else
+            git commit -m "Paper Trading: Lauf vom $(date -u +%Y-%m-%d)"
+            git push origin HEAD:main
+          fi
