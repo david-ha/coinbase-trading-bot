@@ -80,5 +80,34 @@ def breakout(lookback: int = 48, exit_lookback: int = 24) -> Strategy:
     )
 
 
-def default_strategies() -> list[Strategy]:
-    return [sma_cross(), rsi_dip(), breakout()]
+def with_trend_filter(strategy: Strategy, bars: int) -> Strategy:
+    """Kauft nur, wenn der Kurs über seinem langfristigen Durchschnitt liegt.
+
+    In fallenden Märkten bleibt die Strategie so meist an der Seitenlinie.
+    `bars` ist die Länge des Durchschnitts in Kerzen (z. B. 200 Tage).
+    """
+    inner = strategy.signals
+
+    def signals(df: pd.DataFrame):
+        entry, exit_ = inner(df)
+        uptrend = df["close"] > df["close"].rolling(bars).mean()
+        return entry & uptrend, exit_
+
+    return Strategy(
+        name=f"{strategy.name} + Trendfilter",
+        description=strategy.description + f" Nur kaufen, wenn der Kurs über dem Durchschnitt der letzten {bars} Kerzen liegt.",
+        signals=signals,
+        stop_loss=strategy.stop_loss,
+        trailing_stop=strategy.trailing_stop,
+        params={**strategy.params, "trend_filter_bars": bars},
+    )
+
+
+# Kerzen pro Tag je Granularität, für den 200-Tage-Trendfilter
+BARS_PER_DAY = {"ONE_HOUR": 24, "TWO_HOUR": 12, "FOUR_HOUR": 6, "SIX_HOUR": 4, "ONE_DAY": 1}
+
+
+def default_strategies(granularity: str = "ONE_HOUR") -> list[Strategy]:
+    trend_bars = 200 * BARS_PER_DAY.get(granularity, 1)
+    base = [sma_cross(), breakout()]
+    return [rsi_dip(), *base, *(with_trend_filter(s, trend_bars) for s in base)]

@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from tradingbot.backtest import buy_and_hold_return, run_backtest
-from tradingbot.strategies import Strategy, breakout, default_strategies, rsi, rsi_dip, sma_cross
+from tradingbot.strategies import Strategy, breakout, default_strategies, rsi, rsi_dip, sma_cross, with_trend_filter
 
 
 def make_df(closes, spread=0.0):
@@ -126,3 +126,24 @@ def test_all_strategies_run_on_random_walk():
         assert len(res.equity) == len(df)
         assert res.equity.min() > 0
         assert all(t.entry_time < t.exit_time or t.reason == "end" for t in res.trades)
+
+
+def test_trend_filter_blocks_entries_in_downtrend():
+    # langer Abwärtstrend, dann kurzer Ausbruch nach oben, der unter dem 100er-Schnitt bleibt
+    closes = list(np.linspace(100, 50, 250)) + [50] * 48 + [51]
+    df = make_df(closes)
+    plain, _ = breakout(48, 24).signals(df)
+    filtered, _ = with_trend_filter(breakout(48, 24), 100).signals(df)
+    assert plain.iloc[-1]
+    assert not filtered.iloc[-1]
+
+
+def test_trend_filter_allows_entries_in_uptrend():
+    closes = list(np.linspace(50, 100, 150)) + [100] * 60 + [105]
+    filtered, _ = with_trend_filter(breakout(48, 24), 100).signals(make_df(closes))
+    assert filtered.iloc[-1]
+
+
+def test_default_strategies_scale_filter_with_granularity():
+    names = {s.name: s for s in default_strategies("FOUR_HOUR")}
+    assert names["Breakout 48 + Trendfilter"].params["trend_filter_bars"] == 1200
