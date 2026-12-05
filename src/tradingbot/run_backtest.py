@@ -21,14 +21,18 @@ def pct(x: float) -> str:
     return f"{x * 100:+.1f} %"
 
 
-def evaluate(df: pd.DataFrame, fee: float, slippage: float) -> list[dict]:
-    """Testet jede Strategie auf dem ganzen Zeitraum und auf beiden Hälften."""
+def evaluate(df: pd.DataFrame, fee: float, slippage: float, granularity: str = "ONE_HOUR") -> list[dict]:
+    """Testet jede Strategie auf dem ganzen Zeitraum und zeigt beide Hälften getrennt."""
     mid = len(df) // 2
     halves = (df.iloc[:mid], df.iloc[mid:])
     rows = []
-    for strat in default_strategies():
+    for strat in default_strategies(granularity):
         res = run_backtest(df, strat, fee=fee, slippage=slippage)
-        h1, h2 = (run_backtest(h, strat, fee=fee, slippage=slippage).total_return for h in halves)
+        # Hälften aus dem Kontoverlauf des ganzen Laufs, damit Indikatoren
+        # (z. B. der 200-Tage-Filter) in der 2. Hälfte nicht neu anlaufen müssen
+        eq = res.equity
+        h1 = eq.iloc[mid - 1] / res.initial_cash - 1
+        h2 = eq.iloc[-1] / eq.iloc[mid - 1] - 1
         rows.append({
             "Strategie": strat.name,
             "Rendite": pct(res.total_return),
@@ -74,7 +78,7 @@ def main(argv: list[str] | None = None) -> None:
     for product in args.products:
         df = load_csv(csv_path(args.data_dir, product, args.granularity))
         parts.append(f"\n## {product}\n{df['time'].min():%d.%m.%Y} bis {df['time'].max():%d.%m.%Y}, {len(df)} Kerzen\n")
-        parts.append(to_markdown(evaluate(df, args.fee, args.slippage)))
+        parts.append(to_markdown(evaluate(df, args.fee, args.slippage, args.granularity)))
 
     report = "\n".join(parts) + "\n"
     print(report)
